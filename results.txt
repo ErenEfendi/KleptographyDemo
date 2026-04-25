@@ -1,0 +1,62 @@
+[*] A citizen privately casts a vote: m = 1
+
+  Public Parameters:
+  P (toy prime)            = 88667
+  G (toy generator value)  = 70322
+  H (authority public key) = 12345
+
+SCENARIO 1: Subverted Machine (No Defense)
+  [NOTE] Toy subliminal channel: the machine biases randomness
+         so the last digit of public c1 leaks the vote.
+
+  [!] Found malicious r after 9 iterations.
+  [>] MATH PROCESS:
+      - Selected malicious_r: 68863
+      - Compute c1 = G^r mod P = 70322^68863 mod 88667 = 15351
+      - Compute G^m mod P = 70322^1 mod 88667 = 70322
+      - Compute H^r mod P = 12345^68863 mod 88667 = 24103
+      - Compute c2 = (G^m * H^r) mod P = (70322 * 24103) mod 88667 = 12794
+
+  [+] Machine outputs encrypted ballot: c1=15351, c2=12794
+  [!] ATTACKER DECODES: last digit of c1 is '1',
+      so the attacker guesses the vote is 1.
+
+--------------------------------------------------------------------
+SCENARIO 2: Protected Machine (Defense Double-Splitting)
+  [NOTE] Toy defense idea:
+         - machine first commits to a secret seed
+         - later a public beacon arrives
+         - final randomness is derived from BOTH
+
+  [*] Published commitment to secret seed: 93573acb4ee81cd23e3e280f57feb058670aad1549ab051357a929ef889fb9d3
+  [*] Public beacon:
+      - Block height: 842911
+      - Block hash:   0000000000000000007f3c2a91b6d4e8c5f1a2b3c4d5e6f7890abc123456789
+
+  [>] MATH PROCESS (Immunization):
+      - safe_r = H(seed || block_hash) mod (P-1)
+      - Derived safe_r = 48130
+
+  [>] MATH PROCESS (Encryption):
+      - Compute c1 = G^safe_r mod P = 70322^48130 mod 88667 = 48172
+      - Compute H^safe_r mod P = 12345^48130 mod 88667 = 88068
+      - Compute c2 = (G^m * H^safe_r) mod P = (70322 * 88068) mod 88667 = 82614
+
+  [+] Machine outputs protected ballot: c1=48172, c2=82614
+
+  [*] Machine reveals seed for verification: b92904f936d24d4cf51410afd465642f
+  [Verifier] Commitment valid? True
+  [Verifier] Recomputed safe_r valid? True
+
+  [+] DEFENSE SUCCESS:
+      The attacker tried the old rule: last digit '2'.
+      That does NOT reveal the real vote '1'.
+      The public beacon prevented the machine from biasing r in the old way.
+
+====================================================================
+SUMMARY OVER MULTIPLE TRIALS
+  Trials run: 20
+  Attack mode: attacker decoded correctly in 20/20 trials
+  Defense mode: attacker's old rule matched by chance in 1/20 trials
+  Average rejection-sampling effort in attack mode: 9.50 iterations
+====================================================================
